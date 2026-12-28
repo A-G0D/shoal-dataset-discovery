@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shoal · Dataset catalog</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+<div class="brand">
+<svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+<path d="M2 14Q8 2 20 7T38 6Q35 15 22 13T2 14M2 23Q8 11 20 16T38 15Q35 24 22 22T2 23M2 32Q8 20 20 25T38 24Q35 33 22 31T2 32" fill="currentColor"/>
+</svg>Shoal</div>
+<span class="sub">Dataset catalog</span>
+<div class="spacer"></div><span class="local">Local SQLite</span>
+<button id="transfer">Transfer</button><button id="add" class="primary">Add dataset</button>
+</header>
+<main>
+<aside id="library">
+<div class="heading"><h2>Catalog</h2><span id="total"></span><div class="spacer"></div><button class="icon" id="refresh" aria-label="Refresh catalog" title="Refresh catalog"></button></div>
+<div class="search"><input id="search" aria-label="Search datasets" placeholder="Search datasets or columns" type="search" maxlength="160"><kbd>/</kbd></div>
+<nav id="results" aria-label="Dataset list"></nav>
+</aside>
+<section id="detail" aria-label="Dataset details"></section>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<div role="status" id="toast" hidden></div>
+</body></html>
