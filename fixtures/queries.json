@@ -1,0 +1,34 @@
+{
+  "datasets": {
+    "buoy readings": ["Coastal buoy readings"],
+    "buoy thermal": ["Coastal buoy readings", "Daily water averages"],
+    "avg salinity": ["Daily water averages"],
+    "water temperature": ["Coastal buoy readings", "Daily water averages"],
+    "wave height": ["Wave spectrum"],
+    "swell period": ["Wave spectrum"],
+    "wind velocity": ["Weather observations"],
+    "precipitation": ["Weather observations"],
+    "tidal elevation": ["Tide gauges"],
+    "reef abundance": ["Kelp transects"],
+    "taxon": ["Kelp transects", "Palmer penguins"],
+    "seabed longitude": ["Seabed survey"],
+    "lat lng": ["Station registry", "Seabed survey"],
+    "flow speed": ["Current meters"],
+    "station coordinates": ["Station registry"],
+    "phosphate": ["Nutrient samples"],
+    "dissolved oxygen": ["Coastal buoy readings", "Nutrient samples"],
+    "bird weight": ["Palmer penguins"],
+    "flipper": ["Palmer penguins"],
+    "water chemistry": ["Nutrient samples", "Coastal buoy readings"]
+  },
+  "columns": [
+    ["Coastal buoy readings", "water_temp_c", "Daily water averages", "avg_water_temperature_c"],
+    ["Coastal buoy readings", "salinity_psu", "Daily water averages", "mean_salinity_psu"],
+    ["Coastal buoy readings", "dissolved_oxygen_mg_l", "Nutrient samples", "dissolved_o2_mg_l"],
+    ["Seabed survey", "latitude", "Station registry", "lat"],
+    ["Station registry", "lon", "Seabed survey", "longitude"],
+    ["Daily water averages", "day", "Nutrient samples", "date"],
+    ["Tide gauges", "timestamp", "Coastal buoy readings", "observed_at"],
+    ["Weather observations", "site_id", "Station registry", "station_id"]
+  ]
+}
