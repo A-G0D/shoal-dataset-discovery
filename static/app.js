@@ -66,6 +66,7 @@ function items(list,attr="open"){
 async function search(offset=0,select=true){
   const token=++searchId, q=$("#search").value.trim();
   const nav=$("#results");
+  if(select) ++viewId;
   try{
     const list=await api("search?q="+encodeURIComponent(q)+"&offset="+offset);
     if(token!==searchId)return;
@@ -78,13 +79,16 @@ async function search(offset=0,select=true){
       nav.innerHTML=`<div class="empty">${q?"No matches. Try a different term.":"Your catalog is empty."}</div>`;
       if(select){
         active=null;
-        ++viewId;
+        ++pageId;
         $("#detail").innerHTML=`<div class="empty"><h2>${q?"No datasets found":"Catalog your first CSV"}</h2>
         ${q?'<button data-clear>Clear search</button>':'<p>Index column names, types and counts. Rows stay out of the catalog.</p><button class="primary" data-new>Add dataset</button>'}</div>`;
       }
     }else if(select) await openDataset(list.items[0].id,false);
   }catch(e){
-    if(token===searchId){nav.textContent=e.message;$("#total").textContent="–";}
+    if(token===searchId){
+      nav.textContent=e.message;$("#total").textContent="–";
+      if(select){active=null;++pageId;$("#detail").textContent=e.message;}
+    }
   }
 }
 async function openDataset(id,focus=true,rev=null,nextTab=0){
@@ -118,8 +122,9 @@ function schema(){
   return `<div class="sheet"><table><thead><tr><th>Column</th><th>Type</th><th class="num optional">Distinct</th><th class="num">Nulls</th><th class="num">Filled</th><th></th></tr></thead><tbody>
     ${v.columns.map((c,i)=>{
       const pct=100*(1-c.nulls/v.rows);
+      const filled=pct>99.95 && c.nulls>0?"&gt;99.9":pct>0&&pct<0.05?"&lt;0.1":+pct.toFixed(1);
       return `<tr><td><code>${esc(c.name)}</code></td><td><span class="kind ${c.type}">${c.type}</span></td>
-      <td class="num optional">${fmt(c.distinct)}</td><td class="num">${fmt(c.nulls)}</td><td class="num"><span class="quality"><meter max="100" value="${pct}"></meter>${+pct.toFixed(1)}%</span></td>
+      <td class="num optional">${fmt(c.distinct)}</td><td class="num">${fmt(c.nulls)}</td><td class="num"><span class="quality"><meter max="100" value="${pct}"></meter>${filled}%</span></td>
       <td class="num"><button class="find" data-field="${i}" title="Find similar columns" aria-label="Find matches for ${esc(c.name)}">${icon("similarity",16)}</button></td></tr>`;
     }).join("")}</tbody></table></div>
     <div class="below"><small>Inferred from all rows · Blank cells and NA count as null.</small>${digest("schema","Schema")}</div>`;
@@ -209,7 +214,12 @@ function upload(mode){
       const data=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
       if(!modal.open||!btn.isConnected)return;
       let result;
-      if(transfer)result=await api("import",JSON.parse(data));
+      if(transfer){
+        // Preserve duplicate keys for server-side validation.
+        const res=await fetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},body:data});
+        result=await res.json();
+        if(!res.ok)throw Error(result.error||"Import failed.");
+      }
       else result=await api("add",{csv:data,...(version?{dataset:target.id,base:target.rev}:
         {title:$("#title").value,description:$("#description").value,source:$("#source").value})});
       modal.close();

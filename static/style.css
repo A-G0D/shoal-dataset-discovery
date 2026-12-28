@@ -153,3 +153,8 @@ hr {border:0;border-top:1px solid var(--line);margin:22px 0}
   .match {padding:12px;gap:8px}
   .match small {white-space:normal}
 }
+.tag,.match>span:nth-child(2) {min-width:0;overflow-wrap:anywhere}
+.eyebrow {flex-wrap:wrap}
+@media (max-width:560px) {
+  .eyebrow>.tag {display:flex;order:1;width:100%}
+}

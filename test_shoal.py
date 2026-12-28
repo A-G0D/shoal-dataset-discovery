@@ -33,6 +33,10 @@ class Profiling(TestCase):
             with self.subTest(csv=csv[:10]), self.assertRaises(Invalid):
                 profile(csv)
 
+    def test_scientific(self):
+        v=profile("a,b,c\n.1e2,1.E-2,001")
+        self.assertEqual([c["type"] for c in v["columns"]],["decimal","decimal","text"])
+
     def test_units(self):
         a,b,c=profile("temp_c,temperature_c,temperature_f\n1,2,3")["columns"]
         self.assertEqual(score(a,b,1,1)["score"],100)
@@ -152,6 +156,16 @@ class Http(TestCase):
         db=cat.connect(self.path)
         self.addCleanup(db.close)
         self.assertEqual(cat.export(db),saved)
+
+    def test_ambiguous_input(self):
+        req=Request(self.base+"add",data=b'{"title":"one","title":"two","csv":"X\\n1"}',
+                    headers={"Content-Type":"application/json"})
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(req,timeout=5)
+        with caught.exception as res:
+            self.assertEqual(res.code,400)
+            self.assertIn("Duplicate",json.load(res)["error"])
+        self.assertEqual(self.request("search")["total"],0)
 
     def test_errors(self):
         self.request("search",status=403,Host="external.invalid")

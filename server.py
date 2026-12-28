@@ -14,7 +14,7 @@ from demo import seed
 from profile_csv import Invalid, require
 
 STATIC = Path(__file__).parent / "static"
-PAGES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
+PAGES = {"/shoal.svg": ("shoal.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
          "/app.js": ("app.js", "text/javascript")}
 WRITES = {"/api/add": catalog.add, "/api/link": catalog.link}
 
@@ -38,6 +38,12 @@ def read(db, route, params):
     if route == "/api/export":
         return catalog.export(db)
     raise Invalid("Unknown endpoint.")
+
+
+def unique_fields(pairs):
+    obj = dict(pairs)
+    require(len(obj)==len(pairs), "Duplicate JSON field.")
+    return obj
 
 
 def encode(obj):
@@ -79,11 +85,13 @@ class Handler(BaseHTTPRequestHandler):
         with closing(catalog.connect(self.server.path)) as db:
             if post:
                 require(self.headers.get_content_type() == "application/json", "Use application/json.")
+                require(not self.headers.get_all("Transfer-Encoding") and
+                        len(self.headers.get_all("Content-Length", [])) == 1, "Send a single Content-Length.")
                 length = int(self.headers.get("Content-Length", "-1"))
                 require(0 < length <= catalog.MAX_TRANSFER, "Body must be 1 byte to 32 MiB.")
                 buf = self.rfile.read(length)
                 require(len(buf) == length, "Incomplete upload.")
-                payload = json.loads(buf.decode())
+                payload = json.loads(buf.decode(), object_pairs_hook=unique_fields)
                 require(type(payload) is dict)
                 if route.path == "/api/import":
                     result = catalog.restore(db, payload)

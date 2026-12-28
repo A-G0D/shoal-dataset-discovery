@@ -40,7 +40,7 @@ def infer(value):
         return "boolean"
     if re.fullmatch(r"[+-]?(0|[1-9][0-9]*)", value):
         return "integer"
-    if re.fullmatch(r"[+-]?(?:[0-9]+\.[0-9]*|\.[0-9]+|[0-9]+[eE][+-]?[0-9]+|[0-9]+\.[0-9]+[eE][+-]?[0-9]+)", value):
+    if re.fullmatch(r"[+-]?(?:(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)", value):
         return "decimal"
     if re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
         try:
