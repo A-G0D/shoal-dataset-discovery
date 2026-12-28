@@ -22,7 +22,7 @@ Expanded search found the weather observations for “precipitation” and both 
 
 ## Scale run
 
-One measured run on a shared Linux x86-64 cloud worker, CPython 3.12.14 and SQLite 3.53.1. One process and one thread used a temporary on-disk database with default journal settings.
+Two measured runs on a shared Linux x86-64 cloud worker, CPython 3.12.14 and SQLite 3.53.1. One process and one thread used a temporary on-disk database with default journal settings.
 
 | Measure | Observed |
 |---|---:|
@@ -34,5 +34,7 @@ One measured run on a shared Linux x86-64 cloud worker, CPython 3.12.14 and SQLi
 | Search maximum | 9.049 ms |
 
 Nine deterministic 64-row CSV shapes repeat with unique batch titles. Timed ingestion includes profiling, indexing and a commit per dataset. Generating the CSV strings and creating the empty schema are outside the timer. There are 30 warmups, then 600 sequential queries using random seed 42. One third target a batch, one third use a single keyword, one third use two terms. Each query counts all hits and materializes the first 50 or fewer. P95 uses nearest rank.
+
+The table gives the initial run. A second run after input validation fixes and formatting produced the same quality results and database size, with 14.714 s ingestion and 1.514 / 5.644 / 26.063 ms median / p95 / maximum search times.
 
 This measures the Python catalog layer with a reused connection and warm caches. It excludes HTTP, browser rendering, column scoring and concurrent traffic. The repeated data makes this a metadata volume test. Large individual files and cold starts can behave differently. Timings depend on storage, load and SQLite build.
