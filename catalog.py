@@ -1,10 +1,23 @@
 """SQLite store. Each public write owns a single transaction."""
+
 import json
 import re
 import sqlite3
 
-from profile_csv import (Invalid, TYPES, changes, concept, label, profile, require,
-                         schema_hash, score, search_terms, tokens, words)
+from profile_csv import (
+    Invalid,
+    TYPES,
+    changes,
+    concept,
+    label,
+    profile,
+    require,
+    schema_hash,
+    score,
+    search_terms,
+    tokens,
+    words,
+)
 
 DDL = """
 CREATE TABLE IF NOT EXISTS dataset(
@@ -27,7 +40,7 @@ FORMAT = "shoal/1"
 MAX_TRANSFER = 32 * 1024 * 1024
 
 
-def number(n, maximum=2**63-1, minimum=1):
+def number(n, maximum=2**63 - 1, minimum=1):
     require(type(n) is int and minimum <= n <= maximum, "Invalid number.")
     return n
 
@@ -43,7 +56,11 @@ def validate(v):
     require(type(cols) is list and 1 <= len(cols) <= 128 and rows * len(cols) <= 500000)
     for c in cols:
         shape(c, "name type distinct nulls")
-        require(label(c["name"]) == c["name"] and isinstance(c["type"], str) and c["type"] in TYPES)
+        require(
+            label(c["name"]) == c["name"]
+            and isinstance(c["type"], str)
+            and c["type"] in TYPES
+        )
         filled = rows - number(c["nulls"], rows, 0)
         number(c["distinct"], filled, int(filled > 0))
         require((filled == 0) == (c["type"] == "empty"))
@@ -65,27 +82,40 @@ def init(db):
 
 def _new(db, title, description, source):
     try:
-        return db.execute("INSERT INTO dataset(title,description,source) VALUES (?,?,?)",
-                          (label(title), label(description, 320, True), label(source, 80))).lastrowid
+        return db.execute(
+            "INSERT INTO dataset(title,description,source) VALUES (?,?,?)",
+            (label(title), label(description, 320, True), label(source, 80)),
+        ).lastrowid
     except sqlite3.IntegrityError as err:
-        raise Invalid("That title already exists. Use Add version or choose another title.") from err
+        raise Invalid(
+            "That title already exists. Use Add version or choose another title."
+        ) from err
 
 
 def _index(db, key, versions, start=0):
     for rev, v in enumerate(versions, start + 1):
         db.execute("INSERT INTO version VALUES (?,?,?)", (key, rev, json.dumps(v)))
     cols = v["columns"]
-    db.execute("UPDATE dataset SET rev=?, rows=?, width=? WHERE id=?", (rev, v["rows"], len(cols), key))
-    title, desc, source = db.execute("SELECT title,description,source FROM dataset WHERE id=?", (key,)).fetchone()
+    db.execute(
+        "UPDATE dataset SET rev=?, rows=?, width=? WHERE id=?",
+        (rev, v["rows"], len(cols), key),
+    )
+    title, desc, source = db.execute(
+        "SELECT title,description,source FROM dataset WHERE id=?", (key,)
+    ).fetchone()
     fields = " ".join(c["name"] for c in cols)
     parts = [" ".join(words(t)) for t in (title, fields, desc + " " + source)]
     concepts = " ".join(sorted({concept(w) for part in parts for w in part.split()}))
     db.execute("DELETE FROM search WHERE rowid=?", (key,))
-    db.execute("INSERT INTO search(rowid,title,fields,notes,concepts) VALUES (?,?,?,?,?)",
-               (key, *parts, concepts))
+    db.execute(
+        "INSERT INTO search(rowid,title,fields,notes,concepts) VALUES (?,?,?,?,?)",
+        (key, *parts, concepts),
+    )
     db.execute("DELETE FROM posting WHERE dataset=?", (key,))
-    db.executemany("INSERT INTO posting VALUES (?,?,?)",
-                   ((t, key, i) for i, c in enumerate(cols) for t in sorted(tokens(c["name"]))))
+    db.executemany(
+        "INSERT INTO posting VALUES (?,?,?)",
+        ((t, key, i) for i, c in enumerate(cols) for t in sorted(tokens(c["name"]))),
+    )
 
 
 def summary(db, key):
@@ -103,8 +133,13 @@ def add(db, csv, title="", description="", source="Local CSV", dataset=None, bas
         else:
             key = number(dataset)
             rev = summary(db, key)["rev"]
-            require(rev == number(base), "A newer version exists. Reload before adding.")
-            require(version(db, key, rev)["sha256"] != v["sha256"], "Identical to the latest version.")
+            require(
+                rev == number(base), "A newer version exists. Reload before adding."
+            )
+            require(
+                version(db, key, rev)["sha256"] != v["sha256"],
+                "Identical to the latest version.",
+            )
         _index(db, key, [v], rev)
     return {"id": key, "rev": rev + 1}
 
@@ -119,13 +154,17 @@ def search(db, q="", offset=0, limit=50):
         params.append(search_terms(q))
         order = "bm25(search,6,3,1,0.7),id DESC"
     total = db.execute("SELECT count(*)" + sql, params).fetchone()[0]
-    rows = db.execute("SELECT dataset.*" + sql + " ORDER BY " + order + " LIMIT ? OFFSET ?",
-                      (*params, number(limit, 100), number(offset, minimum=0)))
+    rows = db.execute(
+        "SELECT dataset.*" + sql + " ORDER BY " + order + " LIMIT ? OFFSET ?",
+        (*params, number(limit, 100), number(offset, minimum=0)),
+    )
     return dict(total=total, items=list(map(dict, rows)))
 
 
 def version(db, key, rev):
-    row = db.execute("SELECT body FROM version WHERE dataset=? AND rev=?", (number(key), number(rev))).fetchone()
+    row = db.execute(
+        "SELECT body FROM version WHERE dataset=? AND rev=?", (number(key), number(rev))
+    ).fetchone()
     require(row, "Version not found.")
     return json.loads(row[0])
 
@@ -134,9 +173,19 @@ def detail(db, key, rev=None):
     d = summary(db, key)
     d["selected"] = d["rev"] if rev is None else number(rev)
     d["profile"] = version(db, key, d["selected"])
-    for direction, near, far in (("parents", "child", "parent"), ("children", "parent", "child")):
-        d[direction] = list(map(dict, db.execute(
-            f"SELECT id,title FROM dataset JOIN edge ON {far}=id WHERE {near}=? ORDER BY title", (key,))))
+    for direction, near, far in (
+        ("parents", "child", "parent"),
+        ("children", "parent", "child"),
+    ):
+        d[direction] = list(
+            map(
+                dict,
+                db.execute(
+                    f"SELECT id,title FROM dataset JOIN edge ON {far}=id WHERE {near}=? ORDER BY title",
+                    (key,),
+                ),
+            )
+        )
     return d
 
 
@@ -152,9 +201,12 @@ def similar(db, key, rev, column):
         return []
     placeholders = ",".join("?" for _ in terms)
     # Rank at most 500 candidates by shared concepts before loading profiles.
-    candidates = db.execute(f"""
+    candidates = db.execute(
+        f"""
         SELECT dataset, col FROM posting WHERE term IN ({placeholders}) AND dataset!=?
-        GROUP BY dataset,col ORDER BY count(*) DESC,dataset,col LIMIT 500""", (*terms, key))
+        GROUP BY dataset,col ORDER BY count(*) DESC,dataset,col LIMIT 500""",
+        (*terms, key),
+    )
     out = []
     cache = {}
     for other, i in candidates:
@@ -165,16 +217,21 @@ def similar(db, key, rev, column):
         c = b["columns"][i]
         result = score(a, c, v["rows"], b["rows"])
         if result and result["score"] >= 35:
-            out.append(dict(id=other, title=title, name=c["name"], type=c["type"], **result))
+            out.append(
+                dict(id=other, title=title, name=c["name"], type=c["type"], **result)
+            )
     return sorted(out, key=lambda x: (-x["score"], x["title"], x["name"]))[:12]
 
 
 def _edge(db, parent, child):
     summary(db, parent)
     summary(db, child)
-    loop = db.execute("""WITH RECURSIVE descendants(id) AS (
+    loop = db.execute(
+        """WITH RECURSIVE descendants(id) AS (
         SELECT ? UNION SELECT child FROM edge JOIN descendants ON parent=id)
-        SELECT 1 FROM descendants WHERE id=?""", (child, parent)).fetchone()
+        SELECT 1 FROM descendants WHERE id=?""",
+        (child, parent),
+    ).fetchone()
     require(not loop, "This link would create a cycle.")
     try:
         db.execute("INSERT INTO edge VALUES (?,?)", (parent, child))
@@ -186,7 +243,10 @@ def link(db, parent, child, remove=False):
     with db:
         db.execute("BEGIN IMMEDIATE")
         if remove is True:
-            result = db.execute("DELETE FROM edge WHERE parent=? AND child=?", (number(parent), number(child)))
+            result = db.execute(
+                "DELETE FROM edge WHERE parent=? AND child=?",
+                (number(parent), number(child)),
+            )
             require(result.rowcount, "Link not found.")
         else:
             require(remove is False)
@@ -198,18 +258,27 @@ def export(db):
     entries = []
     for d in db.execute("SELECT * FROM dataset ORDER BY id"):
         item = {k: d[k] for k in ("title", "source", "description")}
-        item["versions"] = [json.loads(r[0]) for r in db.execute(
-            "SELECT body FROM version WHERE dataset=? ORDER BY rev", (d["id"],))]
+        item["versions"] = [
+            json.loads(r[0])
+            for r in db.execute(
+                "SELECT body FROM version WHERE dataset=? ORDER BY rev", (d["id"],)
+            )
+        ]
         entries.append(item)
-    edges = db.execute("""SELECT p.title,c.title FROM edge
-        JOIN dataset p ON p.id=parent JOIN dataset c ON c.id=child ORDER BY parent,child""")
+    edges = db.execute(
+        """SELECT p.title,c.title FROM edge
+        JOIN dataset p ON p.id=parent JOIN dataset c ON c.id=child ORDER BY parent,child"""
+    )
     return dict(format=FORMAT, datasets=entries, edges=list(map(list, edges)))
 
 
 def restore(db, snapshot):
     shape(snapshot, "format datasets edges")
-    require(snapshot["format"] == FORMAT and type(snapshot["datasets"]) is list and
-            type(snapshot["edges"]) is list)
+    require(
+        snapshot["format"] == FORMAT
+        and type(snapshot["datasets"]) is list
+        and type(snapshot["edges"]) is list
+    )
     keys = {}
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -223,7 +292,10 @@ def restore(db, snapshot):
             _index(db, key, versions)
             keys[d["title"]] = key
         for pair in snapshot["edges"]:
-            require(type(pair) is list and len(pair) == 2 and
-                    all(isinstance(t, str) and t in keys for t in pair))
+            require(
+                type(pair) is list
+                and len(pair) == 2
+                and all(isinstance(t, str) and t in keys for t in pair)
+            )
             _edge(db, keys[pair[0]], keys[pair[1]])
     return {"imported": len(keys)}

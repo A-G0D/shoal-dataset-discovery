@@ -1,4 +1,5 @@
 """Loopback-only JSON API and static UI. Run python3 server.py --demo."""
+
 import argparse
 import json
 import os
@@ -14,8 +15,12 @@ from demo import seed
 from profile_csv import Invalid, require
 
 STATIC = Path(__file__).parent / "static"
-PAGES = {"/shoal.svg": ("shoal.svg", "image/svg+xml"), "/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
-         "/app.js": ("app.js", "text/javascript")}
+PAGES = {
+    "/shoal.svg": ("shoal.svg", "image/svg+xml"),
+    "/": ("index.html", "text/html"),
+    "/style.css": ("style.css", "text/css"),
+    "/app.js": ("app.js", "text/javascript"),
+}
 WRITES = {"/api/add": catalog.add, "/api/link": catalog.link}
 
 
@@ -26,9 +31,12 @@ def read(db, route, params):
         value = params[name]
         require(value.isdecimal() and len(value) <= 18, "Invalid numeric parameter.")
         return int(value)
+
     key = num("id")
     if route == "/api/search":
-        return catalog.search(db, params.get("q", ""), num("offset", 0), num("limit", 50))
+        return catalog.search(
+            db, params.get("q", ""), num("offset", 0), num("limit", 50)
+        )
     if route == "/api/dataset":
         return catalog.detail(db, key, num("rev"))
     if route == "/api/diff":
@@ -42,7 +50,7 @@ def read(db, route, params):
 
 def unique_fields(pairs):
     obj = dict(pairs)
-    require(len(obj)==len(pairs), "Duplicate JSON field.")
+    require(len(obj) == len(pairs), "Duplicate JSON field.")
     return obj
 
 
@@ -64,16 +72,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+        )
         if download:
-            self.send_header("Content-Disposition", 'attachment; filename="shoal-catalog.json"')
+            self.send_header(
+                "Content-Disposition", 'attachment; filename="shoal-catalog.json"'
+            )
         self.end_headers()
         self.wfile.write(body)
 
     def dispatch(self):
         host = self.headers.get("Host")
         allowed = {f"{h}:{self.server.server_port}" for h in ("localhost", "127.0.0.1")}
-        if host not in allowed or self.headers.get("Origin", "http://" + host) != "http://" + host:
+        if (
+            host not in allowed
+            or self.headers.get("Origin", "http://" + host) != "http://" + host
+        ):
             return self.reply(403, encode({"error": "Local requests only."}))
         route = urlsplit(self.path)
         post = self.command == "POST"
@@ -84,11 +100,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, b'{"error":"Not found."}')
         with closing(catalog.connect(self.server.path)) as db:
             if post:
-                require(self.headers.get_content_type() == "application/json", "Use application/json.")
-                require(not self.headers.get_all("Transfer-Encoding") and
-                        len(self.headers.get_all("Content-Length", [])) == 1, "Send a single Content-Length.")
+                require(
+                    self.headers.get_content_type() == "application/json",
+                    "Use application/json.",
+                )
+                require(
+                    not self.headers.get_all("Transfer-Encoding")
+                    and len(self.headers.get_all("Content-Length", [])) == 1,
+                    "Send a single Content-Length.",
+                )
                 length = int(self.headers.get("Content-Length", "-1"))
-                require(0 < length <= catalog.MAX_TRANSFER, "Body must be 1 byte to 32 MiB.")
+                require(
+                    0 < length <= catalog.MAX_TRANSFER, "Body must be 1 byte to 32 MiB."
+                )
                 buf = self.rfile.read(length)
                 require(len(buf) == length, "Incomplete upload.")
                 payload = json.loads(buf.decode(), object_pairs_hook=unique_fields)
@@ -100,7 +124,9 @@ class Handler(BaseHTTPRequestHandler):
                     result = WRITES[route.path](db, **payload)
             else:
                 db.execute("BEGIN")
-                params = {k: v[0] for k, v in parse_qs(route.query, max_num_fields=10).items()}
+                params = {
+                    k: v[0] for k, v in parse_qs(route.query, max_num_fields=10).items()
+                }
                 result = read(db, route.path, params)
             self.reply(200, encode(result), download=route.path == "/api/export")
 
@@ -111,9 +137,14 @@ class Handler(BaseHTTPRequestHandler):
         except Invalid as e:
             self.reply(400, encode({"error": str(e)}))
         except (TypeError, ValueError, RecursionError, OverflowError):
-            self.reply(400, encode({"error": "Invalid request. Check fields and UTF-8 encoding."}))
+            self.reply(
+                400,
+                encode({"error": "Invalid request. Check fields and UTF-8 encoding."}),
+            )
         except sqlite3.Error:
-            self.reply(503, encode({"error": "Storage unavailable. Check the local database."}))
+            self.reply(
+                503, encode({"error": "Storage unavailable. Check the local database."})
+            )
         except (TimeoutError, ConnectionError):
             return
 
@@ -135,10 +166,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Shoal • local dataset catalog")
     parser.add_argument("--db", type=Path)
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--demo", action="store_true", help="seed a separate database if empty")
+    parser.add_argument(
+        "--demo", action="store_true", help="seed a separate database if empty"
+    )
     options = parser.parse_args()
     os.umask(0o077)
-    path = options.db or Path.home() / ".shoal" / ("demo.sqlite" if options.demo else "catalog.sqlite")
+    path = options.db or Path.home() / ".shoal" / (
+        "demo.sqlite" if options.demo else "catalog.sqlite"
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     with serve(path, options.port, options.demo) as server:
         print(f"Shoal • http://127.0.0.1:{server.server_port} • {path}", flush=True)
